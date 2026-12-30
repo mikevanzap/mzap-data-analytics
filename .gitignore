@@ -1,0 +1,34 @@
+# Tajné údaje a lokální konfigurace
+.env
+.env.*
+!.env.example
+*credentials*.json
+*service-account*.json
+*.pem
+*.key
+
+# Lokální databáze a dočasné soubory
+*.db
+*.sqlite
+*.sqlite3
+data/local/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+.vite/
+
+# Docker / OS / Editor
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

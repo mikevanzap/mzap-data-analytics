@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mzap-collector"
+version = "0.1.0"
+description = "MZAPDataAnalytics — multi-project cookieless web, SEO, and Instagram/social snapshot collector & local API"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+azure = ["pyodbc>=5.1.0"]
+gsc = ["google-auth>=2.35.0"]
+dev = ["pytest>=8.3.0"]
+
+[project.scripts]
+mzap-collector = "mzap_collector.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

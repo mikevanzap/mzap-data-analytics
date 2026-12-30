@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MZAP Cookieless Tracker — Lokální test</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 48px auto; padding: 0 20px; line-height: 1.6; }
+    code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+    .card { border: 1px solid #cbd5e1; border-radius: 12px; padding: 20px; background: #f8fafc; }
+  </style>
+  <script defer
+          src="./mzap-tracker.js"
+          data-project="edouard-camians"
+          data-endpoint="http://127.0.0.1:8787/api/collect"></script>
+</head>
+<body>
+  <h1>MZAP Bez-cookie Web Tracker — Testovací stránka</h1>
+  <div class="card">
+    <p>Otevřením této stránky skript <code>mzap-tracker.js</code> automaticky odešle 1 anonymní ping na lokální API <code>http://127.0.0.1:8787/api/collect</code>.</p>
+    <p><strong>Ověření soukromí:</strong> <code>document.cookie</code> = <code id="cookie-status">(kontroluji...)</code></p>
+  </div>
+  <script>
+    document.getElementById("cookie-status").textContent = document.cookie || "(prázdné — 0 cookies)";
+  </script>
+</body>
+</html>
