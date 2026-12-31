@@ -2,3 +2,4 @@
 # Lokální vývoj proti SQLite a standardnímu API běží na čisté Python stdlib bez externích závislostí.
 pyodbc>=5.1.0
 google-auth>=2.35.0
+requests>=2.32.0
