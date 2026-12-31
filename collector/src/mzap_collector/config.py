@@ -51,6 +51,7 @@ class Settings:
     fb_page_id: str
     fb_page_access_token: str
     gsc_service_account_file: str
+    gsc_service_account_json: str
     gsc_access_token: str
     gsc_lookback_days: int
     alert_webhook_url: str
@@ -85,8 +86,9 @@ class Settings:
             fb_page_id=os.environ.get("FB_PAGE_ID", "").strip(),
             fb_page_access_token=os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip(),
             gsc_service_account_file=os.environ.get("GSC_SERVICE_ACCOUNT_FILE", "").strip(),
+            gsc_service_account_json=os.environ.get("GSC_SERVICE_ACCOUNT_JSON", "").strip(),
             gsc_access_token=os.environ.get("GSC_ACCESS_TOKEN", "").strip(),
-            gsc_lookback_days=int(os.environ.get("GSC_LOOKBACK_DAYS", "3")),
+            gsc_lookback_days=int(os.environ.get("GSC_LOOKBACK_DAYS", "7")),
             alert_webhook_url=os.environ.get("ALERT_WEBHOOK_URL", "").strip(),
             token_refresh_threshold_days=int(os.environ.get("TOKEN_REFRESH_THRESHOLD_DAYS", "10")),
         )

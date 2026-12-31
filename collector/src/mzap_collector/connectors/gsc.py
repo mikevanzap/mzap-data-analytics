@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import logging
 import urllib.parse
 from dataclasses import dataclass
@@ -25,6 +27,17 @@ class GscCollectResult:
     end_date: str
 
 
+def parse_service_account_json(raw: str) -> dict[str, Any]:
+    """Načte Google Service Account JSON buď přímo jako JSON řetězec, nebo jako Base64."""
+    text = raw.strip()
+    if not text.startswith("{"):
+        text = base64.b64decode(text).decode("utf-8").strip()
+    parsed = json.loads(text)
+    if not isinstance(parsed, dict) or "client_email" not in parsed or "private_key" not in parsed:
+        raise ValueError("GSC_SERVICE_ACCOUNT_JSON neobsahuje platný Google Service Account JSON.")
+    return parsed
+
+
 class GoogleSearchConsoleCollector:
     """Denní sběr `date × query × page` dat z Google Search Console API (0 Kč)."""
 
@@ -33,18 +46,21 @@ class GoogleSearchConsoleCollector:
         *,
         access_token: str = "",
         service_account_file: str = "",
+        service_account_json: str = "",
         http: JsonHttpClient | None = None,
     ) -> None:
         self._access_token = access_token
         self.service_account_file = service_account_file
+        self.service_account_json = service_account_json
         self.http = http or JsonHttpClient(timeout_seconds=30)
 
     def _resolve_bearer_token(self) -> str:
         if self._access_token:
             return self._access_token
-        if not self.service_account_file:
+        if not self.service_account_file and not self.service_account_json:
             raise ValueError(
-                "Pro GoogleSearchConsoleCollector nastav GSC_ACCESS_TOKEN nebo GSC_SERVICE_ACCOUNT_FILE."
+                "Pro GoogleSearchConsoleCollector nastav GSC_ACCESS_TOKEN, "
+                "GSC_SERVICE_ACCOUNT_JSON nebo GSC_SERVICE_ACCOUNT_FILE."
             )
         try:
             from google.auth.transport.requests import Request  # type: ignore[import-not-found]
@@ -55,10 +71,17 @@ class GoogleSearchConsoleCollector:
                 "(součást collector/requirements.txt)."
             ) from exc
 
-        creds = service_account.Credentials.from_service_account_file(
-            self.service_account_file,
-            scopes=[GSC_SCOPE],
-        )
+        if self.service_account_json:
+            info = parse_service_account_json(self.service_account_json)
+            creds = service_account.Credentials.from_service_account_info(
+                info,
+                scopes=[GSC_SCOPE],
+            )
+        else:
+            creds = service_account.Credentials.from_service_account_file(
+                self.service_account_file,
+                scopes=[GSC_SCOPE],
+            )
         creds.refresh(Request())
         if not creds.token:
             raise RuntimeError("Nepodařilo se získat OAuth access token ze Service Accountu.")

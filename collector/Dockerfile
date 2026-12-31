@@ -28,6 +28,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY docs/schema.sql ./docs/schema.sql
 COPY docs/schema.azure.sql ./docs/schema.azure.sql
+COPY projects.json ./projects.json
 COPY collector/src ./src
 
 # Výchozí příkaz pro cron běh (Azure Container Apps Job):

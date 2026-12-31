@@ -6,6 +6,7 @@ on:
     paths:
       - "collector/**"
       - "docs/schema*.sql"
+      - "projects.json"
       - ".github/workflows/publish-collector.yml"
   workflow_dispatch:
 

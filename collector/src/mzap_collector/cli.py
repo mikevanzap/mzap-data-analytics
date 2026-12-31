@@ -40,7 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("init-db", help="Idempotentně inicializuje databázové schéma.")
+    sub.add_parser("init-db", help="Idempotentně inicializuje databázové schéma a synchronizuje projekty.")
+    sub.add_parser("sync-projects", help="Synchronizuje registrované projekty z projects.json do databáze.")
 
     p_seed = sub.add_parser("seed", help="Vygeneruje realistická testovací data pro lokální vývoj.")
     p_seed.add_argument("--days", type=int, default=60, help="Počet dní historie (výchozí: 60)")
@@ -67,6 +68,30 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def sync_projects_from_file(repo: AnalyticsRepository, settings: Settings, logger: logging.Logger) -> int:
+    """Idempotentně zaregistruje projekty z `projects.json` (zachová existující ig_account_id/fb_page_id)."""
+    cfg_path = settings.repo_root / "projects.json"
+    if not cfg_path.is_file():
+        return 0
+    items = json.loads(cfg_path.read_text(encoding="utf-8"))
+    synced = 0
+    for item in items:
+        pid = str(item["id"])
+        existing = repo.get_project(pid)
+        repo.upsert_project(
+            project_id=pid,
+            name=str(item["name"]),
+            domain=str(item["domain"]),
+            default_lang=str(item.get("default_lang", "cs")),
+            gsc_site_url=item.get("gsc_site_url") or (existing.get("gsc_site_url") if existing else None),
+            ig_account_id=item.get("ig_account_id") or (existing.get("ig_account_id") if existing else None),
+            fb_page_id=item.get("fb_page_id") or (existing.get("fb_page_id") if existing else None),
+        )
+        synced += 1
+    logger.info("Synchronizováno %d projektů z %s.", synced, cfg_path.name)
+    return synced
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -83,7 +108,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         if args.command == "init-db":
             db.init_schema()
+            sync_projects_from_file(repo, settings, logger)
             logger.info("Databázové schéma (%s) připraveno.", db.dialect)
+            return 0
+
+        if args.command == "sync-projects":
+            db.init_schema()
+            sync_projects_from_file(repo, settings, logger)
             return 0
 
         if args.command == "seed":
@@ -118,6 +149,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         if args.command == "collect":
             db.init_schema()
+            sync_projects_from_file(repo, settings, logger)
             projects = repo.list_projects()
             if args.project_id:
                 projects = [p for p in projects if p["id"] == args.project_id]
@@ -128,55 +160,72 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             for proj in projects:
                 pid = str(proj["id"])
-                ig_account = proj.get("ig_account_id") or settings.ig_account_id
+                ig_account = proj.get("ig_account_id") or (
+                    settings.ig_account_id if pid == "edouard-camians" else ""
+                )
                 if settings.ig_access_token and ig_account:
-                    ig = InstagramCollector(
-                        access_token=settings.ig_access_token,
-                        api_version=settings.ig_api_version,
-                        snapshot_window_days=settings.ig_snapshot_window_days,
-                        app_id=settings.ig_app_id,
-                        app_secret=settings.ig_app_secret,
-                        alert_webhook_url=settings.alert_webhook_url,
-                    )
-                    ig.check_and_refresh_token(
-                        expires_at_iso=settings.ig_token_expires_at,
-                        threshold_days=settings.token_refresh_threshold_days,
-                    )
-                    ig_res = ig.collect_project(repo, project_id=pid, ig_account_id=str(ig_account))
-                    logger.info("IG [%s]: %s", pid, ig_res)
+                    try:
+                        ig = InstagramCollector(
+                            access_token=settings.ig_access_token,
+                            api_version=settings.ig_api_version,
+                            snapshot_window_days=settings.ig_snapshot_window_days,
+                            app_id=settings.ig_app_id,
+                            app_secret=settings.ig_app_secret,
+                            alert_webhook_url=settings.alert_webhook_url,
+                        )
+                        ig.check_and_refresh_token(
+                            expires_at_iso=settings.ig_token_expires_at,
+                            threshold_days=settings.token_refresh_threshold_days,
+                        )
+                        ig_res = ig.collect_project(repo, project_id=pid, ig_account_id=str(ig_account))
+                        logger.info("IG [%s]: %s", pid, ig_res)
+                    except Exception as exc:
+                        logger.error("IG [%s] selhal (pokračuji dalším konektorem): %s", pid, exc)
                 else:
                     logger.info("IG [%s]: přeskočeno (chybí IG_ACCESS_TOKEN nebo ig_account_id).", pid)
 
                 gsc_site = proj.get("gsc_site_url")
-                if gsc_site and (settings.gsc_access_token or settings.gsc_service_account_file):
-                    gsc = GoogleSearchConsoleCollector(
-                        access_token=settings.gsc_access_token,
-                        service_account_file=settings.gsc_service_account_file,
-                    )
-                    gsc_res = gsc.collect_project(
-                        repo,
-                        project_id=pid,
-                        site_url=str(gsc_site),
-                        lookback_days=settings.gsc_lookback_days,
-                    )
-                    logger.info("GSC [%s]: %s", pid, gsc_res)
+                if gsc_site and (
+                    settings.gsc_access_token
+                    or settings.gsc_service_account_json
+                    or settings.gsc_service_account_file
+                ):
+                    try:
+                        gsc = GoogleSearchConsoleCollector(
+                            access_token=settings.gsc_access_token,
+                            service_account_file=settings.gsc_service_account_file,
+                            service_account_json=settings.gsc_service_account_json,
+                        )
+                        gsc_res = gsc.collect_project(
+                            repo,
+                            project_id=pid,
+                            site_url=str(gsc_site),
+                            lookback_days=settings.gsc_lookback_days,
+                        )
+                        logger.info("GSC [%s]: %s", pid, gsc_res)
+                    except Exception as exc:
+                        logger.warning("GSC [%s] přeskočeno / chyba (nemá oprávnění nebo zatím bez dat): %s", pid, exc)
                 else:
                     logger.info("GSC [%s]: přeskočeno (chybí GSC credentials nebo gsc_site_url).", pid)
 
                 fb_page = proj.get("fb_page_id") or settings.fb_page_id
                 if settings.fb_page_access_token and fb_page:
-                    fb = FacebookPageCollector(
-                        page_access_token=settings.fb_page_access_token,
-                        api_version=settings.ig_api_version,
-                        snapshot_window_days=settings.ig_snapshot_window_days,
-                    )
-                    fb_res = fb.collect_project(repo, project_id=pid, fb_page_id=str(fb_page))
-                    logger.info("FB [%s]: %s", pid, fb_res)
+                    try:
+                        fb = FacebookPageCollector(
+                            page_access_token=settings.fb_page_access_token,
+                            api_version=settings.ig_api_version,
+                            snapshot_window_days=settings.ig_snapshot_window_days,
+                        )
+                        fb_res = fb.collect_project(repo, project_id=pid, fb_page_id=str(fb_page))
+                        logger.info("FB [%s]: %s", pid, fb_res)
+                    except Exception as exc:
+                        logger.error("FB [%s] selhal: %s", pid, exc)
 
             return 0
 
         if args.command == "serve":
             db.init_schema()
+            sync_projects_from_file(repo, settings, logger)
             effective_settings = Settings(
                 **{
                     **settings.__dict__,

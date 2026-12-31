@@ -36,6 +36,13 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
+  const showTestPing = useMemo(() => {
+    if (typeof window === "undefined") return false;
+    const host = window.location.hostname;
+    const qs = new URLSearchParams(window.location.search);
+    return host === "localhost" || host === "127.0.0.1" || qs.get("debug") === "1";
+  }, []);
+
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
@@ -211,10 +218,12 @@ export default function App() {
               ))}
             </div>
 
-            <button type="button" className="btn btn-primary" onClick={handleTestPing}>
-              <Send size={14} />
-              {t.testPingBtn}
-            </button>
+            {showTestPing && (
+              <button type="button" className="btn btn-primary" onClick={handleTestPing}>
+                <Send size={14} />
+                {t.testPingBtn}
+              </button>
+            )}
 
             <div className="seg-group">
               {(["cs", "en"] as const).map((code) => (

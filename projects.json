@@ -1,0 +1,38 @@
+[
+  {
+    "id": "edouard-camians",
+    "name": "Edouard Camian's",
+    "domain": "edouard-camians.com",
+    "default_lang": "cs",
+    "gsc_site_url": "sc-domain:edouard-camians.com",
+    "ig_account_id": null,
+    "fb_page_id": null
+  },
+  {
+    "id": "mzapdata",
+    "name": "MZAPData",
+    "domain": "mzapdata.com",
+    "default_lang": "en",
+    "gsc_site_url": "sc-domain:mzapdata.com",
+    "ig_account_id": null,
+    "fb_page_id": null
+  },
+  {
+    "id": "weather",
+    "name": "MZAP Weather",
+    "domain": "weather.mzapdata.com",
+    "default_lang": "cs",
+    "gsc_site_url": "https://weather.mzapdata.com/",
+    "ig_account_id": null,
+    "fb_page_id": null
+  },
+  {
+    "id": "garden",
+    "name": "MZAP Garden Designer",
+    "domain": "garden.mzapdata.com",
+    "default_lang": "cs",
+    "gsc_site_url": "https://garden.mzapdata.com/",
+    "ig_account_id": null,
+    "fb_page_id": null
+  }
+]

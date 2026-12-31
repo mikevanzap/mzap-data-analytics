@@ -7,7 +7,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 
 from mzap_collector.config import find_repo_root
-from mzap_collector.connectors.gsc import GoogleSearchConsoleCollector
+from mzap_collector.connectors.gsc import GoogleSearchConsoleCollector, parse_service_account_json
 from mzap_collector.connectors.instagram import CURRENT_MEDIA_INSIGHT_METRICS, InstagramCollector
 from mzap_collector.db.repository import AnalyticsRepository
 from mzap_collector.db.sqlite_adapter import SqliteAdapter
@@ -171,6 +171,15 @@ class TestConnectors(unittest.TestCase):
         rows = self.repo.get_seo_rows("edouard-camians", "2026-12-01")
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["clicks"], 15)
+
+    def test_parse_service_account_json_raw_and_base64(self) -> None:
+        import base64
+        import json
+
+        sample = json.dumps({"client_email": "gsc@test.iam.gserviceaccount.com", "private_key": "KEY"})
+        self.assertEqual(parse_service_account_json(sample)["client_email"], "gsc@test.iam.gserviceaccount.com")
+        encoded = base64.b64encode(sample.encode("utf-8")).decode("ascii")
+        self.assertEqual(parse_service_account_json(encoded)["client_email"], "gsc@test.iam.gserviceaccount.com")
 
 
 if __name__ == "__main__":
